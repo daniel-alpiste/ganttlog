@@ -1,0 +1,20 @@
+{
+  "name": "ganttlog",
+  "version": "1.0.0",
+  "description": "Kanban + Gantt local para POs: issues con comentarios append-only, etiquetas configurables, hitos y export SVG/PNG.",
+  "type": "module",
+  "main": "src/server.js",
+  "license": "MIT",
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "node --watch src/server.js"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "dependencies": {
+    "dotenv": "^16.4.7",
+    "express": "^4.21.2",
+    "pg": "^8.13.1"
+  }
+}

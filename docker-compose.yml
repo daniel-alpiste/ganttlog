@@ -1,0 +1,42 @@
+services:
+  app:
+    build: .
+    ports:
+      # Solo localhost por defecto (la app no tiene auth). Para abrirla a tu
+      # red local, cambia APP_BIND a 0.0.0.0 en .env bajo tu responsabilidad.
+      - "${APP_BIND:-127.0.0.1}:${APP_PORT:-8080}:3000"
+    environment:
+      PGHOST: db
+      PGPORT: 5432
+      PGUSER: ${POSTGRES_USER:-gantt}
+      PGPASSWORD: ${POSTGRES_PASSWORD:-gantt}
+      PGDATABASE: ${POSTGRES_DB:-ganttlog}
+      PG_SCHEMA: gantt
+      APP_TITLE: ${APP_TITLE:-Ganttlog}
+      TZ: ${TZ:-UTC}
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-gantt}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-gantt}
+      POSTGRES_DB: ${POSTGRES_DB:-ganttlog}
+      TZ: ${TZ:-UTC}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      # Solo corre en el PRIMER arranque (volumen vacío). Para resetear:
+      #   docker compose down -v && docker compose up
+      - ./sql/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 3s
+      timeout: 3s
+      retries: 15
+    restart: unless-stopped
+
+volumes:
+  pgdata:

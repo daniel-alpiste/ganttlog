@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Ganttlog</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700;800&family=Archivo+Expanded:wght@600;700;800&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+  <script>
+    // Set theme before first paint to avoid a flash of the wrong palette.
+    document.documentElement.dataset.theme = localStorage.getItem('pg-theme') || 'night';
+  </script>
+</head>
+<body>
+  <div class="grain" aria-hidden="true"></div>
+
+  <div class="pg-shell">
+    <!-- ===================== TOP BAR ===================== -->
+    <header class="pg-topbar">
+      <div class="pg-brand">
+        <span class="brand-mark">◆</span>
+        <h1 id="app-brand">Ganttlog</h1>
+      </div>
+      <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Cambiar tema">
+        <span class="tt-ico">☾</span><span class="tt-lbl">Nocturna</span>
+      </button>
+    </header>
+
+    <main class="pg-main">
+      <section class="view" id="view-po" data-view="po">
+        <div class="view-head">
+          <h2 class="view-title">Tablero</h2><span class="view-sub" id="po-sub"></span>
+          <button class="btn btn-primary btn-sm" id="po-new-btn" type="button">+ Nuevo issue</button>
+        </div>
+        <div class="po-tabs" id="po-tabs">
+          <a class="po-tab" href="#/po" data-sub="board">Tablero</a>
+          <a class="po-tab" href="#/po/personas" data-sub="personas">Por persona</a>
+          <a class="po-tab" href="#/po/timeline" data-sub="timeline">Gantt</a>
+          <a class="po-tab po-tab-end" href="#/po/config" data-sub="config">⚙ Configuración</a>
+        </div>
+        <div class="po-filters" id="po-filters"></div>
+        <div id="po-root"><div class="chart-empty">Cargando…</div></div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Generic modal shell -->
+  <div class="modal-backdrop" id="modal" hidden>
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+      <div class="modal-head">
+        <h3 id="modal-title">—</h3>
+        <button class="modal-close" id="modal-close" type="button" aria-label="Cerrar">✕</button>
+      </div>
+      <div class="modal-body" id="modal-body"></div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" hidden></div>
+
+  <!-- Orden importa: scripts clásicos con scope compartido. po-md.js antes que
+       po.js (lo consume); shell.js antes que po.js (define sus globales y
+       VIEW_RENDER); po.js registra VIEW_RENDER.po y el DOMContentLoaded del
+       shell dispara el primer render. -->
+  <script src="po-md.js"></script>
+  <script src="po-daterange.js"></script>
+  <script src="po-gantt.js"></script>
+  <script src="shell.js"></script>
+  <script src="po.js"></script>
+</body>
+</html>
