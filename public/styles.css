@@ -350,8 +350,8 @@ input::placeholder, textarea::placeholder { color: var(--faint); }
 .cl-del:hover { color: var(--bad); border-color: var(--bad-border); }
 
 /* ============================================================
-   TABLERO / GANTT — vista #/po
-   Reusa .kanban/.kb-* y las variables del tema.
+   TABLEROS · KANBAN · GANTT — vista #/po
+   Reusa .kanban/.kb-* (arriba) y las variables del tema.
    Todo lo propio va prefijado .po-* para no colisionar.
    ============================================================ */
 
@@ -365,6 +365,55 @@ input::placeholder, textarea::placeholder { color: var(--faint); }
 }
 .po-tab:hover { color: var(--text); }
 .po-tab.active { color: var(--accent); border-bottom-color: var(--accent); }
+
+/* --- PO · tira de tableros (#po-mf) ---
+   La partición de primer nivel. Los colores son LITERALES que vienen de la DB
+   (viajan en --chip), no variables del tema: un tablero es el mismo verde
+   de día que de noche. Botones de 44px porque la tira se usa con el dedo. */
+.po-mf { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; margin: 0 0 10px; }
+.po-mf:empty { display: none; }
+.po-mf-strip { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; }
+.po-mf-btn {
+  display: inline-flex; align-items: center; gap: 6px;
+  min-height: 44px; padding: 6px 12px; width: auto; cursor: pointer;
+  border-radius: 999px; white-space: nowrap; line-height: 1.2;
+  font-size: 12.5px; font-weight: 600;
+  color: var(--muted); background: transparent; border: 1px solid var(--border);
+  transition: color .15s ease, border-color .15s ease, background .15s ease;
+}
+.po-mf-btn:hover { color: var(--text); border-color: var(--border-bright); }
+.po-mf-btn.on {
+  color: var(--chip, var(--accent));
+  background: color-mix(in srgb, var(--chip, var(--accent)) 16%, transparent);
+  border-color: color-mix(in srgb, var(--chip, var(--accent)) 55%, transparent);
+}
+/* Con "Todos" están todos dentro, pero ninguno está ELEGIDO: se marcan sin
+   relleno para no fingir una selección explícita que el hash no tiene. */
+.po-mf-btn.on.soft { background: transparent; }
+.po-mf-all {
+  font-family: var(--mono); font-size: 10.5px; text-transform: uppercase; letter-spacing: .8px;
+}
+.po-mf-emo { font-size: 14px; line-height: 1; }
+.po-mf-n { font-family: var(--mono); font-size: 10px; opacity: .7; }
+.po-mf-comb { margin-left: auto; }
+@media (max-width: 560px) {
+  /* Los nombres NO se esconden: un emoji suelto no se lee, y con el dedo no hay
+     `title` que valga. Se estrecha el botón y la tira envuelve a dos filas. */
+  .po-mf-btn { padding: 6px 9px; font-size: 12px; gap: 4px; }
+  .po-mf-comb { margin-left: 0; }
+}
+
+/* Distintivo de tablero en tarjetas y filas. Solo aparece cuando hay MÁS DE
+   UNO en pantalla: con uno solo sería repetir la misma palabra en cada tarjeta. */
+.po-mf-dot {
+  display: inline-flex; align-items: center; justify-content: center;
+  font-size: 11px; line-height: 1; padding: 2px 5px; border-radius: 999px;
+  background: color-mix(in srgb, var(--chip, var(--faint)) 18%, transparent);
+  border: 1px solid color-mix(in srgb, var(--chip, var(--faint)) 40%, transparent);
+}
+.po-view-repo, .po-view-pr { font-family: var(--mono); font-size: 10.5px; }
+.po-view-repo { color: var(--faint); }
+.po-view-pr { color: var(--accent-2); }
 
 .po-filters { display: flex; flex-direction: column; gap: 8px; margin-bottom: 14px; }
 /* En #/po/config no hay filtros: sin esto el contenedor vacio deja un hueco. */
@@ -409,7 +458,7 @@ input::placeholder, textarea::placeholder { color: var(--faint); }
   font-family: var(--mono); font-size: 10px; font-weight: 700; letter-spacing: .6px;
   color: var(--faint);
 }
-/* "nuevo" — issue creado hace ≤3 días. Está para el comité: lo primero que se
+/* "nuevo" — issue creado hace ≤3 días. Está para las revisiones: lo primero que se
    pregunta al ver el tablero es qué entró desde la última revisión. Va con el
    acento del tema (no un literal) porque esto se ve en pantalla y tiene que
    seguir al modo día/noche; el export del Gantt sí resuelve su color a literal. */
@@ -652,8 +701,50 @@ input::placeholder, textarea::placeholder { color: var(--faint); }
 .po-gantt-scroll {
   overflow-x: auto; overflow-y: hidden;
   border: 1px solid var(--border); border-radius: var(--r); background: var(--bg-2);
+  -webkit-overflow-scrolling: touch;
 }
 .po-gantt-scroll svg { display: block; }
+
+/* La columna de nombres queda FIJA y las barras pasan por debajo. Es `sticky`
+   nativo, no un translate en el listener de scroll: con momentum (iPad) un
+   translate va siempre un fotograma por detras del dedo y la columna tiembla.
+   Para que funcione, `.po-gantt-lane` es el bloque contenedor (flex) y el
+   scroll vive en el ancestro `.po-gantt-scroll`. */
+.po-gantt-lane { display: flex; align-items: flex-start; }
+.po-g-names {
+  position: sticky; left: 0; z-index: 2; flex: 0 0 auto;
+  /* la sombra solo insinua el borde cuando ya se ha deslizado algo */
+  box-shadow: 7px 0 9px -9px rgba(0, 0, 0, .45);
+}
+.po-g-plot { flex: 0 0 auto; }
+/* La leyenda tambien se queda quieta: maquetada al ancho del lienzo se iba del
+   viewport al primer deslizamiento y el bloque quedaba en blanco. En pantalla
+   se envuelve al ancho de la caja (la del export sigue usando el lienzo). */
+.po-g-legend { position: sticky; left: 0; }
+.po-gantt-note {
+  margin: 6px 0 0; font-family: var(--mono); font-size: 10px; letter-spacing: .3px; color: var(--faint);
+}
+.po-gantt-note[hidden] { display: none; }
+
+/* --- Gantt: editar fechas arrastrando (po-gantt.js → bindDateDrag) ---
+   Cuerpo = mover, bordes = estirar/encoger, fila sin fechas = dibujar, rótulo
+   de un hito del calendario = cambiarlo de día. Los asideros son rects
+   transparentes que solo existen en pantalla (el export no los lleva). */
+.po-g-editable .g-move { cursor: grab; }
+.po-g-editable .g-edge { cursor: ew-resize; }
+.po-g-editable .g-edge:hover { fill: var(--accent); fill-opacity: .45; }
+.po-g-editable .g-move:hover { fill: var(--accent); fill-opacity: .08; }
+.po-g-editable .g-draw { cursor: crosshair; }
+.po-g-editable .g-ms-drag { cursor: ew-resize; }
+.po-g-editable .g-ms-drag:hover { fill: var(--accent); fill-opacity: .1; }
+body.po-g-dragging, body.po-g-dragging * { cursor: grabbing !important; user-select: none; -webkit-user-select: none; }
+.g-dragging > :not(.g-ghost) { opacity: .3; }
+.g-ghost { pointer-events: none; }
+.g-ghost-bar { fill: var(--accent); fill-opacity: .3; stroke: var(--accent); stroke-width: 1.6; stroke-dasharray: 4 2; }
+.g-ghost-line { stroke: var(--accent); stroke-width: 2; stroke-dasharray: 5 3; }
+.g-ghost-pill { fill: var(--card); stroke: var(--accent); stroke-width: 1; }
+.g-ghost-lbl { fill: var(--text); font-size: 11px; font-weight: 700; }
+.po-gbar-undo[hidden] { display: none; }
 
 /* --- PO · pestaña de configuración (#/po/config) --- */
 .po-tab-end { margin-left: auto; }
@@ -693,11 +784,33 @@ input::placeholder, textarea::placeholder { color: var(--faint); }
 }
 .po-cfg-new { padding-top: 7px; border-top: 1px dashed var(--border); margin-top: 3px; }
 
+/* tableros */
+/* activo · emoji · clave · nombre · color · prefijo · repo · lámina · nº · borrar */
+.po-mf-row, .po-mf-head, .po-cfg-new[data-new="tablero"] {
+  grid-template-columns: 34px 54px 92px minmax(110px, 1.2fr) 34px 78px minmax(110px, 1.2fr) minmax(110px, 1.2fr) 44px auto;
+}
+/* El alta no lleva contador (no hay issues todavía): una columna menos. */
+.po-cfg-new[data-new="tablero"] {
+  grid-template-columns: 34px 54px 92px minmax(110px, 1.2fr) 34px 78px minmax(110px, 1.2fr) minmax(110px, 1.2fr) auto;
+}
+.po-mf-head span {
+  font-family: var(--mono); font-size: 9px; letter-spacing: .8px; text-transform: uppercase;
+  color: var(--faint); padding-left: 2px;
+}
+.po-mf-row input[type="checkbox"] { width: auto; margin: 0 auto; }
+.po-mf-row.off { opacity: .45; }
+/* La clave no se edita: es lo que viaja en el hash, en localStorage y en el CLI. */
+.po-mf-keyro { font-family: var(--mono); font-size: 11.5px; color: var(--faint); }
+.po-mf-emoji { text-align: center; }
+.po-cfg-prefix { font-family: var(--mono); font-size: 11.5px !important; text-transform: uppercase; }
+
 /* segmentos */
 .po-seg-row, .po-cfg-new[data-new="segment"] {
-  grid-template-columns: 34px 150px 1fr 52px auto auto auto;
+  grid-template-columns: 34px 130px 1fr 128px 52px auto auto auto;
 }
-.po-cfg-new[data-new="segment"] { grid-template-columns: 34px 150px 1fr auto; }
+.po-cfg-new[data-new="segment"] { grid-template-columns: 34px 130px 1fr 128px auto; }
+/* selector de alcance (Global | un tablero) de segmentos, categorías e hitos */
+.po-cfg-mf { font-size: 11.5px !important; }
 
 /* personas */
 .po-people-rows { gap: 4px; }
@@ -719,15 +832,26 @@ input::placeholder, textarea::placeholder { color: var(--faint); }
   border: 1px solid var(--border); border-radius: var(--r-sm);
   padding: 10px; margin-bottom: 10px; background: var(--bg-2);
 }
-.po-type-row { grid-template-columns: 160px 1fr auto auto; margin-bottom: 8px; }
+.po-type-row { grid-template-columns: 150px 1fr auto auto auto; margin-bottom: 8px; }
+/* «Ver:» de la sección de categorías y el alcance rotulado de cada una */
+.po-cfg-mfchips { display: flex; flex-wrap: wrap; align-items: center; gap: 0; margin: 0 0 10px;
+  border: 1px solid var(--border); border-radius: var(--r); width: fit-content; overflow: hidden; }
+.po-cfg-mfchips-lbl { font-family: var(--mono); font-size: 10px; letter-spacing: .5px; color: var(--faint);
+  padding: 0 10px; text-transform: uppercase; }
+.po-cfg-mfchips small { opacity: .65; margin-left: 3px; }
+.po-cfg-scope { display: flex; align-items: center; gap: 6px; }
+.po-cfg-scope span { font-family: var(--mono); font-size: 10px; color: var(--faint); white-space: nowrap; }
+.po-cfg-scope select { min-width: 118px; }
+.po-cfg-quick { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 0 0 12px;
+  padding: 10px 12px; border: 1px dashed var(--accent); border-radius: var(--r); font-size: 13px; }
 .po-type-row .po-cfg-name { font-weight: 600; }
 .po-label-rows { padding-left: 14px; border-left: 2px solid var(--border); }
 .po-label-row, .po-cfg-new[data-new="label"] { grid-template-columns: 34px 150px 1fr 44px auto; }
 .po-cfg-new[data-new="label"] { grid-template-columns: 34px 150px 1fr auto; }
-.po-cfg-new-type { grid-template-columns: 160px 1fr auto; margin-top: 4px; }
+.po-cfg-new-type { grid-template-columns: 150px 1fr 128px auto; margin-top: 4px; }
 
 /* hitos del calendario */
-.po-ms-row, .po-cfg-new[data-new="milestone"] { grid-template-columns: 150px 1fr 34px auto; }
+.po-ms-row, .po-cfg-new[data-new="milestone"] { grid-template-columns: 140px 1fr 34px 128px auto; }
 .po-ms-date { font-family: var(--mono); font-size: 11.5px !important; }
 .po-ms-src {
   grid-column: 1 / -1; margin: 0; font-size: 10px; color: var(--faint); line-height: 1.35;
@@ -748,9 +872,10 @@ input::placeholder, textarea::placeholder { color: var(--faint); }
   .po-person-row, .po-cfg-new[data-new="person"],
   .po-label-row, .po-cfg-new[data-new="label"],
   .po-ms-row, .po-cfg-new[data-new="milestone"],
+  .po-mf-row, .po-cfg-new[data-new="tablero"],
   .po-type-row, .po-cfg-new-type { grid-template-columns: 1fr 1fr; }
-  .po-person-head { display: none; }
-  .po-person-row, .po-seg-row, .po-label-row, .po-ms-row {
+  .po-person-head, .po-mf-head { display: none; }
+  .po-person-row, .po-seg-row, .po-label-row, .po-ms-row, .po-mf-row {
     border: 1px solid var(--border); border-radius: var(--r-sm); padding: 8px;
   }
   .po-tab-end { margin-left: 0; }
@@ -768,9 +893,6 @@ input::placeholder, textarea::placeholder { color: var(--faint); }
 .po-inline-check { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; color: var(--muted); cursor: pointer; white-space: nowrap; }
 .po-inline-check input { width: auto; margin: 0; }
 .po-auto-note { font-family: var(--mono); font-size: 10.5px; color: var(--faint); white-space: nowrap; }
-
-/* ============================================================
-
 
 /* ============================================================
    PO · selector de RANGO de fechas (po-daterange.js)
@@ -834,7 +956,7 @@ input::placeholder, textarea::placeholder { color: var(--faint); }
 .po-fld-wide { grid-column: 1 / -1; }
 
 /* ============================================================
-   PO · vista de LECTURA del issue (antes de darle al lápiz)
+   PO · vista del issue en el formulario clásico («Editar todo»)
    ============================================================ */
 .po-view { display: flex; flex-direction: column; gap: 12px; }
 .po-view-bar {
@@ -873,11 +995,3 @@ input::placeholder, textarea::placeholder { color: var(--faint); }
 .po-view-step input { width: auto; margin: 0; }
 .po-view-step em { font-family: var(--mono); font-size: 10px; color: var(--faint); font-style: normal; }
 .po-view-step.done > span { color: var(--muted); text-decoration: line-through; }
-
-
-/* .fld base — po.js lo usa también fuera de .po-detail (formularios de modal). */
-.fld { display: flex; flex-direction: column; gap: 5px; }
-.fld > span {
-  font-family: var(--mono); font-size: 10px; letter-spacing: 1px;
-  text-transform: uppercase; color: var(--muted);
-}

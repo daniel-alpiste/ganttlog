@@ -26,11 +26,11 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-gantt}
       POSTGRES_DB: ${POSTGRES_DB:-ganttlog}
       TZ: ${TZ:-UTC}
+    # El schema lo aplica la APP en cada arranque (sql/schema.sql, idempotente):
+    # actualizar la imagen migra la base. Reset total:
+    #   docker compose down -v && docker compose up
     volumes:
       - pgdata:/var/lib/postgresql/data
-      # Solo corre en el PRIMER arranque (volumen vacío). Para resetear:
-      #   docker compose down -v && docker compose up
-      - ./sql/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
       interval: 3s

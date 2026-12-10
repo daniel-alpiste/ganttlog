@@ -1,4 +1,6 @@
 import pg from 'pg';
+import { readFile } from 'node:fs/promises';
+import { fileURLToPath } from 'node:url';
 import 'dotenv/config';
 
 const { Pool } = pg;
@@ -50,6 +52,24 @@ export async function waitForDb({ retries = 30, delayMs = 1000 } = {}) {
     await new Promise((r) => setTimeout(r, delayMs));
   }
   return false;
+}
+
+/**
+ * Aplica sql/schema.sql (idempotente) en cada arranque. Así actualizar la
+ * imagen migra la base: el initdb de Postgres solo corre con el volumen vacío.
+ * Un advisory lock evita que dos réplicas lo apliquen a la vez.
+ */
+export async function applySchema() {
+  const file = fileURLToPath(new URL('../sql/schema.sql', import.meta.url));
+  const sql = await readFile(file, 'utf8');
+  const client = await pool.connect();
+  try {
+    await client.query('SELECT pg_advisory_lock(4242)');
+    await client.query(sql);
+  } finally {
+    await client.query('SELECT pg_advisory_unlock(4242)').catch(() => {});
+    client.release();
+  }
 }
 
 export { SCHEMA };

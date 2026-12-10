@@ -1,0 +1,297 @@
+/* ============================================================================
+   po-issue.css — portal del issue (po-issue.js). Prefijo .poi-*.
+   Solo tokens de styles.css: funciona igual en el tema día y el nocturno. Los únicos
+   colores fijos son los semánticos de estado, que ya salen de tokens
+   (--good/--bad/--warn/--accent-2/--faint).
+   ============================================================================ */
+
+/* El modal genérico mide 520px; esta vista necesita dos columnas. La cabecera
+   genérica del modal se esconde: la barra de herramientas propia la sustituye
+   (con su ✕). */
+.modal:has(.poi) { max-width: 1120px; max-height: 92vh; }
+.modal:has(.poi) > .modal-head { display: none; }
+.modal:has(.poi) .modal-body { padding: 0; }
+
+/* La vista del PO pasa a modo PÁGINA (#/po/issue/KEY): fuera la cabecera de la
+   vista, la tira de tableros, las pestañas y los filtros. */
+#view-po.poi-paging > .view-head,
+#view-po.poi-paging > #po-mf,
+#view-po.poi-paging > #po-tabs,
+#view-po.poi-paging > #po-filters { display: none; }
+.poi-page { max-width: 1150px; margin: 0 auto; }
+.poi-mode-page {
+  background: var(--card); border: 1px solid var(--border); border-radius: var(--r);
+  box-shadow: var(--shadow);
+}
+
+/* ---------- barra de herramientas ---------- */
+.poi-toolbar {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px 14px; flex-wrap: wrap;
+  padding: 10px 14px 10px 18px; border-bottom: 1px solid var(--border); background: var(--bg-2);
+  border-radius: var(--r) var(--r) 0 0;
+}
+.poi-mode-modal .poi-toolbar { position: sticky; top: 0; z-index: 5; border-radius: 0; }
+.poi-crumbs {
+  display: flex; align-items: center; gap: 6px; flex-wrap: wrap; min-width: 0;
+  font-family: var(--mono); font-size: 12px; color: var(--muted);
+}
+.poi-crumbs a { color: var(--muted); text-decoration: none; padding: 6px 2px; }
+.poi-crumbs a:hover, .poi-crumbs a:focus-visible { color: var(--accent); text-decoration: underline; }
+.poi-crumbs .poi-back { color: var(--accent); font-weight: 600; }
+.poi-sep { color: var(--faint); }
+.poi-crumb-key { color: var(--accent); font-weight: 700; letter-spacing: .4px; }
+.poi-tools { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+.poi-tbtn { min-height: 40px; display: inline-flex; align-items: center; gap: 6px; text-decoration: none; white-space: nowrap; }
+.poi-ibtn {
+  min-width: 40px; min-height: 40px; padding: 0 8px; display: inline-flex; align-items: center; justify-content: center;
+  font-size: 16px; text-decoration: none;
+}
+.poi-menu { position: relative; }
+.poi-menu-pop {
+  position: absolute; right: 0; top: calc(100% + 6px); z-index: 30; min-width: 210px;
+  display: flex; flex-direction: column; padding: 6px; gap: 2px;
+  background: var(--card); border: 1px solid var(--border-bright); border-radius: var(--r-sm); box-shadow: var(--shadow);
+}
+.poi-menu-pop[hidden] { display: none; }
+.poi-menu-pop > button, .poi-menu-pop > a {
+  display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 6px 10px; border-radius: var(--r-sm);
+  background: none; border: none; color: var(--text); font: inherit; font-size: 13px; text-align: left;
+  text-decoration: none; cursor: pointer;
+}
+.poi-menu-pop > button:hover, .poi-menu-pop > a:hover,
+.poi-menu-pop > button:focus-visible, .poi-menu-pop > a:focus-visible { background: var(--hover-bg); outline: none; }
+.poi-menu-note {
+  font-family: var(--mono); font-size: 10.5px; color: var(--faint); padding: 6px 10px 2px;
+  border-top: 1px solid var(--border); margin-top: 4px;
+}
+
+/* ---------- rejilla: columna principal + propiedades ---------- */
+.poi-grid {
+  display: grid; grid-template-columns: minmax(0, 1fr) 17.5rem;
+  align-items: start; min-height: 55vh;
+}
+.poi-main { min-width: 0; padding: 20px 24px 28px; display: flex; flex-direction: column; gap: 6px; }
+.poi-side {
+  min-width: 0; border-left: 1px solid var(--border); background: var(--bg-2);
+  align-self: stretch;
+}
+.poi-mode-page .poi-side { border-radius: 0 0 var(--r) 0; }
+.poi-mode-page .poi-props { position: sticky; top: 12px; max-height: calc(100vh - 24px); overflow-y: auto; }
+.poi-side-toggle { display: none; }
+.poi-props { padding: 14px 16px 20px; display: flex; flex-direction: column; gap: 12px; }
+
+/* ---------- línea de metadatos bajo el título ---------- */
+.poi-metaline { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 2px 0 4px; }
+.poi-badge-st {
+  display: inline-flex; align-items: center; gap: 6px; font-family: var(--mono); font-size: 11px; font-weight: 700;
+  letter-spacing: .4px; padding: 3px 10px; border-radius: 999px; color: var(--text);
+  border: 1px solid color-mix(in srgb, var(--stc, var(--border-bright)) 55%, transparent);
+  background: color-mix(in srgb, var(--stc, var(--border-bright)) 14%, transparent);
+}
+.poi-badge-st::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: var(--stc, var(--border-bright)); }
+.poi-pill-btn { cursor: pointer; background: none; min-height: 28px; font: inherit; font-family: var(--mono); font-size: 9.5px; font-weight: 700; }
+.poi-pill-btn:hover, .poi-pill-btn:focus-visible { border-color: currentColor; outline: none; }
+
+/* ---------- secciones de la columna ---------- */
+.poi-sec { padding-top: 18px; margin-top: 10px; border-top: 1px solid var(--border); }
+.poi-sec:empty { display: none; }
+.poi-sec-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 8px; flex-wrap: wrap; }
+.poi-sec-head h2 {
+  margin: 0; font-family: var(--display); font-size: 15px; font-weight: 700; color: var(--text);
+  display: flex; align-items: center; gap: 8px;
+}
+.poi-subh {
+  margin: 0 0 6px; font-family: var(--mono); font-size: 10.5px; letter-spacing: 1px; text-transform: uppercase;
+  color: var(--muted); font-weight: 600; display: flex; gap: 6px; align-items: center;
+}
+.poi-toggle { display: inline-flex; border: 1px solid var(--border); border-radius: var(--r-sm); overflow: hidden; }
+.poi-toggle button {
+  background: none; border: none; color: var(--muted); font-family: var(--mono); font-size: 11.5px; font-weight: 600;
+  padding: 6px 14px; min-height: 36px; cursor: pointer;
+}
+.poi-toggle button + button { border-left: 1px solid var(--border); }
+.poi-toggle button.on { background: var(--accent-soft); color: var(--accent); }
+.poi-empty-desc {
+  width: 100%; text-align: left; min-height: 56px; padding: 12px 14px; cursor: text;
+  background: none; border: 1px dashed var(--border-bright); border-radius: var(--r-sm);
+  color: var(--faint); font: inherit; font-size: 14px;
+}
+.poi-empty-desc:hover, .poi-empty-desc:focus-visible { color: var(--muted); border-color: var(--accent); outline: none; }
+.poi-deps-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px 22px; }
+.poi-plan-steps { margin-top: 16px; text-align: left; }
+.poi-sec-plan { scroll-margin-top: 64px; border-radius: var(--r-sm); }
+.poi-sec-plan.flash { animation: poi-flash 1.6s ease-out; }
+@keyframes poi-flash {
+  0%, 30% { box-shadow: 0 0 0 8px var(--accent-soft), 0 0 0 10px color-mix(in srgb, var(--accent) 60%, transparent); background: var(--accent-soft); }
+  100% { box-shadow: 0 0 0 8px transparent, 0 0 0 10px transparent; background: transparent; }
+}
+@media (prefers-reduced-motion: reduce) { .poi-sec-plan.flash { animation: none; outline: 2px solid var(--accent); } }
+.poi-step-new { flex: 1; min-width: 0; }
+.poi-step-addbtn, #poi-dep-add { min-height: 40px; }
+
+/* ---------- título y banners ---------- */
+.poi-title {
+  margin: 0; font-family: var(--display); font-size: 21px; line-height: 1.25; font-weight: 700;
+  cursor: text; border-radius: var(--r-sm); padding: 2px 4px; margin-left: -4px;
+}
+.poi-title:hover, .poi-title:focus-visible { background: var(--hover-bg); outline: none; }
+.poi-title-input { font-family: var(--display); font-size: 19px; font-weight: 700; }
+.poi-alt { margin: -4px 0 0; font-size: 12px; color: var(--muted); }
+.poi-blocked {
+  display: flex; align-items: flex-start; justify-content: space-between; gap: 10px;
+  color: var(--bad); background: var(--bad-bg); border: 1px solid var(--bad-border);
+  border-radius: var(--r-sm); padding: 6px 6px 6px 12px; font-size: 13px; line-height: 1.45; margin-top: 6px;
+}
+.poi-blocked > span { padding: 4px 0; overflow-wrap: anywhere; }
+.poi-blocked .poi-x { color: var(--bad); border-color: var(--bad-border); flex: none; }
+.poi-blockedit { margin-top: 6px; }
+.poi-blockedit textarea { width: 100%; }
+.poi-err {
+  color: var(--bad); font-size: 12px; line-height: 1.4; margin-top: 4px;
+  overflow-wrap: anywhere;
+}
+.poi-err[hidden] { display: none; }
+.poi-hint { color: var(--faint); font-size: 12px; }
+p.poi-hint { margin: 4px 0; }
+
+/* ---------- secciones (descripción / pasos) ---------- */
+.poi-sec h4, .poi-read-side h4 {
+  margin: 0; font-family: var(--mono); font-size: 10.5px; letter-spacing: 1px; text-transform: uppercase; color: var(--muted);
+}
+.poi-md { font-size: 14px; }
+.poi-row-actions { display: flex; align-items: center; justify-content: flex-end; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+.poi-row-actions .poi-hint { margin-right: auto; }
+.poi-inline { display: flex; gap: 6px; align-items: center; }
+.poi-inline input { flex: 1; min-width: 0; }
+.poi-key {
+  font-family: var(--mono); font-size: .92em; color: var(--accent-2); text-decoration: none; white-space: nowrap;
+  border-bottom: 1px dotted currentColor;
+}
+.poi-key:hover { color: var(--accent); }
+
+.poi-bar { height: 5px; border-radius: 999px; background: var(--card-2); overflow: hidden; margin-bottom: 8px; }
+.poi-bar i { display: block; height: 100%; background: var(--good); }
+.poi-steps { display: flex; flex-direction: column; }
+.poi-step {
+  display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; gap: 8px; align-items: center;
+  min-height: 44px; padding: 4px 6px; border-radius: var(--r-sm); cursor: pointer; font-size: 13.5px;
+}
+.poi-step:hover { background: var(--hover-bg); }
+.poi-step input { width: 18px; height: 18px; accent-color: var(--accent); }
+.poi-step.done .poi-step-lbl { color: var(--muted); text-decoration: line-through; }
+.poi-step em { font-style: normal; font-family: var(--mono); font-size: 10.5px; color: var(--faint); }
+.poi-step-add { margin-top: 8px; }
+
+/* ---------- propiedades ---------- */
+.poi-prop { display: flex; flex-direction: column; gap: 5px; }
+.poi-prop-lbl {
+  display: flex; justify-content: space-between; gap: 8px; align-items: baseline;
+  font-family: var(--mono); font-size: 10px; letter-spacing: 1px; text-transform: uppercase; color: var(--faint);
+}
+.poi-st { text-transform: none; letter-spacing: 0; font-size: 10.5px; color: var(--muted); }
+.poi-st.ok { color: var(--good); }
+.poi-st.bad { color: var(--bad); }
+.poi-props input, .poi-props select, .poi-props textarea { font-size: 13px; padding: 8px 10px; min-height: 40px; }
+.poi-sel[data-st] { border-left: 4px solid var(--stc, var(--border-bright)); font-weight: 600; }
+.poi-blockask { display: flex; flex-direction: column; gap: 0; margin-top: 6px; }
+.poi-blockask[hidden] { display: none; }
+.poi-chips { display: flex; flex-wrap: wrap; gap: 5px; }
+.poi-chips .po-chip-btn { min-height: 30px; padding: 4px 10px; font-size: 10.5px; }
+.poi-lgroup { display: flex; flex-direction: column; gap: 4px; }
+.poi-lgroup + .poi-lgroup { margin-top: 8px; }
+.poi-lgroup-name { font-size: 11px; color: var(--muted); }
+.poi-pchip {
+  display: inline-flex; align-items: center; gap: 5px; cursor: pointer;
+  border: 1px solid var(--border); border-radius: 999px; padding: 4px 10px; min-height: 32px;
+  font-size: 12px; color: var(--muted); background: var(--card);
+}
+.poi-pchip input { position: absolute; opacity: 0; pointer-events: none; width: 1px; height: 1px; min-height: 0; }
+.poi-pchip.on { color: var(--accent); border-color: var(--accent); background: var(--accent-soft); }
+.poi-pchip:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+.poi-ext { min-width: 40px; min-height: 40px; display: inline-flex; align-items: center; justify-content: center; text-decoration: none; }
+.poi-deps { list-style: none; margin: 0 0 6px; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.poi-deps li {
+  display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; gap: 6px; align-items: center; font-size: 12px;
+}
+.poi-deps li.poi-hint { display: block; }
+.poi-dep-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); }
+.poi-x {
+  background: none; border: 1px solid transparent; color: var(--faint); cursor: pointer;
+  min-width: 32px; min-height: 32px; border-radius: 6px; font-size: 12px;
+}
+.poi-x:hover { color: var(--bad); border-color: var(--bad-border); }
+.poi-meta {
+  display: grid; grid-template-columns: auto 1fr; gap: 4px 10px; margin: 4px 0 0;
+  padding-top: 10px; border-top: 1px solid var(--border); font-size: 12px;
+}
+.poi-meta dt { font-family: var(--mono); font-size: 10px; text-transform: uppercase; letter-spacing: .8px; color: var(--faint); }
+.poi-meta dd { margin: 0; color: var(--muted); overflow-wrap: anywhere; }
+.poi-side-foot { display: flex; justify-content: flex-end; }
+
+/* ---------- actividad ---------- */
+.poi-seg { display: inline-flex; border: 1px solid var(--border); border-radius: var(--r-sm); overflow: hidden; margin-bottom: 12px; flex-wrap: wrap; }
+.poi-seg button {
+  background: none; border: none; color: var(--muted); font-family: var(--mono); font-size: 11.5px;
+  padding: 8px 12px; min-height: 40px; cursor: pointer;
+}
+.poi-seg button + button { border-left: 1px solid var(--border); }
+.poi-seg button.on { background: var(--accent-soft); color: var(--accent); }
+.poi-feed { display: flex; flex-direction: column; gap: 10px; }
+.poi-hist { display: grid; grid-template-columns: 14px minmax(0, 1fr); gap: 8px; font-size: 12.5px; color: var(--muted); padding: 2px 4px; }
+.poi-hist-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--border-bright); margin-top: 5px; }
+.poi-hist b { color: var(--text); font-weight: 600; }
+.poi-hist i { color: var(--faint); }
+.poi-arrow { color: var(--faint); }
+.poi-hist-meta { font-family: var(--mono); font-size: 10.5px; color: var(--faint); margin-top: 2px; }
+.poi-composer { margin-top: 14px; }
+.poi-composer-row { flex-wrap: wrap; margin-top: 6px; }
+.poi-composer-row input, .poi-composer-row select { flex: 1 1 140px; min-width: 0; }
+
+.poi-pill {
+  display: inline-block; font-family: var(--mono); font-size: 9.5px; font-weight: 700; letter-spacing: .5px;
+  text-transform: uppercase; padding: 2px 8px; border-radius: 999px; white-space: nowrap;
+  color: var(--muted); border: 1px solid var(--border);
+}
+.poi-pill[data-st="bloqueada"] { color: var(--bad); border-color: var(--bad-border); background: var(--bad-bg); }
+
+/* ---------- pantallas estrechas: una columna, propiedades arriba y plegables ---------- */
+@media (max-width: 920px) {
+  .modal:has(.poi) { max-height: 96vh; }
+  .poi-grid { grid-template-columns: minmax(0, 1fr); min-height: 0; }
+  .poi-side { order: -1; position: static; border-left: none; border-bottom: 1px solid var(--border); border-radius: 0; }
+  .poi-mode-page .poi-props { position: static; max-height: none; overflow: visible; }
+  .poi-toolbar { padding: 8px 10px; }
+  .poi-deps-grid { grid-template-columns: 1fr; }
+
+  .poi-side-toggle {
+    display: flex; align-items: center; gap: 10px; width: 100%; min-height: 48px;
+    background: none; border: none; color: var(--text); padding: 10px 16px; cursor: pointer; text-align: left;
+  }
+  .poi-side-lbl { font-family: var(--mono); font-size: 11px; letter-spacing: 1px; text-transform: uppercase; color: var(--muted); }
+  .poi-side-sum { flex: 1; min-width: 0; font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .poi-caret { transition: transform .15s ease; color: var(--muted); }
+  .poi-side.open .poi-caret { transform: rotate(180deg); }
+  .poi-side:not(.open) .poi-props { display: none; }
+  .poi-props { padding-top: 0; }
+  .poi-main { padding: 14px 14px 20px; }
+  .poi-title { font-size: 18px; }
+
+}
+
+/* Móvil: los botones de la barra se quedan en icono (el rótulo sigue en title/aria). */
+@media (max-width: 600px) {
+  .poi-tbtn > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .poi-tbtn { min-width: 40px; justify-content: center; }
+  .poi-tools { width: 100%; justify-content: flex-start; }
+  .poi-mode-page { border-radius: var(--r-sm); }
+}
+
+@media (max-width: 600px) {
+  /* Cinco pestañas no caben a 390px: la fila se desliza de lado en vez de
+     ensanchar el documento. Solo #po-tabs (.po-tabs lo comparten otras vistas). */
+  #po-tabs { overflow-x: auto; scrollbar-width: none; }
+  #po-tabs::-webkit-scrollbar { display: none; }
+  #po-tabs .po-tab { flex: none; white-space: nowrap; padding: 10px 10px; }
+
+}
+
