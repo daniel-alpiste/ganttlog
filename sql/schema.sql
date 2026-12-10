@@ -2,13 +2,14 @@
 -- gantt — schema de Ganttlog.
 --
 -- Idempotente: CREATE ... IF NOT EXISTS + seed ON CONFLICT DO NOTHING.
--- Se aplica solo en el primer arranque del contenedor de Postgres
--- (montado en /docker-entrypoint-initdb.d). Para re-aplicarlo a mano:
+-- La app lo aplica sola en CADA arranque (src/db.js → applySchema), así que
+-- actualizar la imagen migra la base sin pasos a mano. A mano también vale:
 --   docker compose exec -T db psql -U gantt -d ganttlog < sql/schema.sql
 --
--- Modelo: UN SOLO NIVEL. El "tema" es el issue; sus pasos internos viven en el
--- checklist jsonb; las categorías (prioridad, quarter, área…) son etiquetas,
--- no tablas.
+-- Modelo: TABLEROS → ISSUES, y nada más. El tablero es la partición de primer
+-- nivel (con su prefijo de clave y sus catálogos); dentro, el "tema" es el
+-- issue; sus pasos internos viven en el checklist jsonb; las categorías
+-- (frente, prioridad, quarter…) son etiquetas, no tablas.
 -- ============================================================================
 
 CREATE SCHEMA IF NOT EXISTS gantt;
@@ -196,10 +197,127 @@ CREATE TABLE IF NOT EXISTS gantt.deps (
   CHECK (issue_id <> depends_on_id)
 );
 
+-- ------------------------------------------------------------------ tableros
+-- Partición de PRIMER nivel. No es una etiqueta: manda sobre el prefijo de la
+-- clave de sus issues (WEB-1, OPS-1…), sobre qué catálogos se ven (segmentos,
+-- categorías de etiqueta e hitos pueden ser de un tablero o globales) y sobre
+-- el repo por defecto de sus issues.
+CREATE TABLE IF NOT EXISTS gantt.tableros (
+  id           serial PRIMARY KEY,
+  key          text UNIQUE NOT NULL,          -- 'web' — viaja en ?tablero= y en el CLI
+  name         text NOT NULL,
+  emoji        text,                          -- va delante del nombre en la UI
+  color        text NOT NULL DEFAULT '#5b7cfa',
+  key_prefix   text NOT NULL,                 -- 'WEB' → WEB-1, WEB-2…
+  next_seq     int  NOT NULL DEFAULT 1,       -- contador PROPIO del tablero
+  default_repo text,                          -- 'owner/repo' por defecto de sus issues
+  lamina_title text,                          -- rótulo del Gantt exportado (vacío = name)
+  position     int NOT NULL DEFAULT 0,
+  is_active    boolean NOT NULL DEFAULT true,
+  created_at   timestamptz NOT NULL DEFAULT now()
+);
+-- Dos tableros no pueden compartir prefijo: la clave tiene que decir de dónde es.
+CREATE UNIQUE INDEX IF NOT EXISTS tableros_prefix_uniq ON gantt.tableros (upper(key_prefix));
+
+-- Bandera de migraciones/seed de UNA sola vez (re-aplicar el fichero no las repite).
+CREATE TABLE IF NOT EXISTS gantt.schema_flags (
+  key        text PRIMARY KEY,
+  applied_at timestamptz NOT NULL DEFAULT now()
+);
+
+-- Siempre existe al menos un tablero: el por defecto de las instalaciones
+-- anteriores (que numeraban PG-N) y de una base nueva.
+INSERT INTO gantt.tableros (key, name, emoji, color, key_prefix, position)
+SELECT 'general', 'General', '📋', '#6ba8ff', 'PG', 0
+ WHERE NOT EXISTS (SELECT 1 FROM gantt.tableros);
+
+-- Tablero por defecto = el primero ACTIVO por posición (si no hay activos, el
+-- primero a secas). Es donde cae un issue creado sin decir dónde.
+CREATE OR REPLACE FUNCTION gantt.tablero_default() RETURNS int
+LANGUAGE sql STABLE AS $$
+  SELECT id FROM gantt.tableros ORDER BY is_active DESC, position, id LIMIT 1
+$$;
+
+-- Siguiente clave del tablero: prefijo + su contador. El UPDATE bloquea la fila
+-- del tablero, así dos altas simultáneas no sacan el mismo número. Si la clave
+-- ya existe (p. ej. se cambió un prefijo a uno usado antes) se salta.
+CREATE OR REPLACE FUNCTION gantt.next_issue_key(t int) RETURNS text
+LANGUAGE plpgsql VOLATILE AS $$
+DECLARE k text;
+BEGIN
+  LOOP
+    UPDATE gantt.tableros SET next_seq = next_seq + 1 WHERE id = t
+    RETURNING key_prefix || '-' || (next_seq - 1) INTO k;
+    IF k IS NULL THEN
+      RAISE EXCEPTION 'tablero % no existe', t USING ERRCODE = '23503';
+    END IF;
+    EXIT WHEN NOT EXISTS (SELECT 1 FROM gantt.issues WHERE upper(key) = upper(k));
+  END LOOP;
+  RETURN k;
+END $$;
+
+ALTER TABLE gantt.issues
+  ADD COLUMN IF NOT EXISTS tablero_id int REFERENCES gantt.tableros(id) ON DELETE RESTRICT,
+  ADD COLUMN IF NOT EXISTS repo   text,      -- override del default_repo del tablero
+  ADD COLUMN IF NOT EXISTS pr_url text;
+UPDATE gantt.issues SET tablero_id = gantt.tablero_default() WHERE tablero_id IS NULL;
+ALTER TABLE gantt.issues ALTER COLUMN tablero_id SET NOT NULL;
+ALTER TABLE gantt.issues ALTER COLUMN tablero_id SET DEFAULT gantt.tablero_default();
+-- La clave la pone siempre gantt.next_issue_key(): sin default global.
+ALTER TABLE gantt.issues ALTER COLUMN key DROP DEFAULT;
+CREATE INDEX IF NOT EXISTS issues_tablero_idx
+  ON gantt.issues (tablero_id, status, position) WHERE deleted_at IS NULL;
+
+-- El contador de cada tablero nunca queda por detrás de las claves que ya
+-- emitió (instalaciones que numeraban con la secuencia global PG-N).
+UPDATE gantt.tableros t
+   SET next_seq = GREATEST(t.next_seq, x.mx + 1)
+  FROM (SELECT tablero_id, max(substring(key from '[0-9]+$')::int) AS mx
+          FROM gantt.issues WHERE key ~ '-[0-9]+$' GROUP BY tablero_id) x
+ WHERE x.tablero_id = t.id;
+
+-- Catálogos con ALCANCE: NULL = global (se ve en todos los tableros).
+ALTER TABLE gantt.segments
+  ADD COLUMN IF NOT EXISTS tablero_id int REFERENCES gantt.tableros(id) ON DELETE CASCADE;
+ALTER TABLE gantt.label_types
+  ADD COLUMN IF NOT EXISTS tablero_id int REFERENCES gantt.tableros(id) ON DELETE CASCADE;
+ALTER TABLE gantt.milestones
+  ADD COLUMN IF NOT EXISTS tablero_id int REFERENCES gantt.tableros(id) ON DELETE CASCADE;
+CREATE INDEX IF NOT EXISTS segments_tablero_idx    ON gantt.segments (tablero_id);
+CREATE INDEX IF NOT EXISTS label_types_tablero_idx ON gantt.label_types (tablero_id);
+CREATE INDEX IF NOT EXISTS milestones_tablero_idx  ON gantt.milestones (tablero_id);
+
+-- --------------------------------------------------- historial por campo
+-- Append-only: cada cambio de un campo del issue (estado, fechas, personas,
+-- etiquetas, tablero…) con su antes y después. Junto a los comentarios forma
+-- la «Actividad» del issue. La descripción solo deja constancia de que cambió.
+CREATE TABLE IF NOT EXISTS gantt.issue_history (
+  id          bigserial PRIMARY KEY,
+  issue_id    bigint NOT NULL REFERENCES gantt.issues(id) ON DELETE CASCADE,
+  field       text NOT NULL,
+  from_value  text,
+  to_value    text,
+  actor       text NOT NULL DEFAULT 'web',   -- cabecera X-Actor: 'web', 'cli', 'mcp'…
+  created_at  timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS issue_history_issue_idx ON gantt.issue_history (issue_id, created_at);
+
 -- ============================================================================
 -- SEED — demo neutral, SOLO CATÁLOGOS de ejemplo. Ningún issue: el tablero
 -- nace vacío. Edita o borra todo esto desde la pestaña ⚙ Configuración.
+--
+-- Corre UNA vez (bandera 'seed-v1'): como la app re-aplica este fichero en cada
+-- arranque, sin la bandera lo que borraste del ejemplo volvería a aparecer.
+-- Las instalaciones que ya tenían datos cuentan como sembradas.
 -- ============================================================================
+INSERT INTO gantt.schema_flags (key)
+SELECT 'seed-v1' WHERE EXISTS (SELECT 1 FROM gantt.people)
+                     OR EXISTS (SELECT 1 FROM gantt.label_types)
+ON CONFLICT (key) DO NOTHING;
+
+DO $seed$
+BEGIN
+IF NOT EXISTS (SELECT 1 FROM gantt.schema_flags WHERE key = 'seed-v1') THEN
 
 -- --------------------------------------------------------------- segmentos ---
 INSERT INTO gantt.segments (key, name, color, position) VALUES
@@ -224,10 +342,13 @@ UPDATE gantt.people p
  WHERE p.segment_id IS NULL AND p.team = s.key;
 
 -- ------------------------------------------------------------- label_types ---
+-- `frente` agrupa issues DENTRO de un tablero (el área o equipo dueño): es la
+-- categoría que el Gantt usa por defecto para agrupar y colorear.
 INSERT INTO gantt.label_types (key, name, position) VALUES
-  ('categoria', 'Categoría', 0),
-  ('prioridad', 'Prioridad', 1),
-  ('quarter',   'Quarter',   2)
+  ('frente',    'Frente',    0),
+  ('categoria', 'Categoría', 1),
+  ('prioridad', 'Prioridad', 2),
+  ('quarter',   'Quarter',   3)
 ON CONFLICT (key) DO NOTHING;
 
 -- `quarter` nace SIN etiquetas a propósito (regla de sistema vacío): cada
@@ -236,6 +357,10 @@ INSERT INTO gantt.labels (type_id, key, name, color, position)
 SELECT lt.id, v.key, v.name, v.color, v.position
   FROM gantt.label_types lt
   JOIN (VALUES
+    ('frente', 'producto',   'Producto',   '#f08fb0', 0),
+    ('frente', 'backend',    'Backend',    '#3fbfd0', 1),
+    ('frente', 'operacion',  'Operación',  '#e9b04a', 2),
+
     ('categoria', 'analisis',   'Análisis',   '#6ba8ff', 0),
     ('categoria', 'desarrollo', 'Desarrollo', '#4fd58a', 1),
     ('categoria', 'gestion',    'Gestión',    '#b98cf0', 2),
@@ -252,3 +377,7 @@ ON CONFLICT (type_id, key) DO NOTHING;
 INSERT INTO gantt.milestones (date, label, color)
 SELECT (date_trunc('month', now()) + interval '20 days')::date, '🚀 Demo release', '#e05a5a'
 WHERE NOT EXISTS (SELECT 1 FROM gantt.milestones);
+
+INSERT INTO gantt.schema_flags (key) VALUES ('seed-v1');
+END IF;
+END $seed$;

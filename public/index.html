@@ -8,6 +8,8 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700;800&family=Archivo+Expanded:wght@600;700;800&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="styles.css" />
+  <!-- Portal del issue (po-issue.js): solo tokens de styles.css; prefijo .poi-*. -->
+  <link rel="stylesheet" href="po-issue.css" />
   <script>
     // Set theme before first paint to avoid a flash of the wrong palette.
     document.documentElement.dataset.theme = localStorage.getItem('pg-theme') || 'night';
@@ -31,11 +33,15 @@
     <main class="pg-main">
       <section class="view" id="view-po" data-view="po">
         <div class="view-head">
-          <h2 class="view-title">Tablero</h2><span class="view-sub" id="po-sub"></span>
+          <h2 class="view-title">Tableros</h2><span class="view-sub" id="po-sub"></span>
           <button class="btn btn-primary btn-sm" id="po-new-btn" type="button">+ Nuevo issue</button>
         </div>
+        <!-- Tira de TABLEROS: la partición de primer nivel. Va encima de las
+             pestañas porque decide de qué se habla, no cómo se mira.
+             La pinta renderMacroBar() en po.js. -->
+        <div class="po-mf" id="po-mf"></div>
         <div class="po-tabs" id="po-tabs">
-          <a class="po-tab" href="#/po" data-sub="board">Tablero</a>
+          <a class="po-tab" href="#/po" data-sub="board">Kanban</a>
           <a class="po-tab" href="#/po/personas" data-sub="personas">Por persona</a>
           <a class="po-tab" href="#/po/timeline" data-sub="timeline">Gantt</a>
           <a class="po-tab po-tab-end" href="#/po/config" data-sub="config">⚙ Configuración</a>
@@ -61,12 +67,15 @@
 
   <!-- Orden importa: scripts clásicos con scope compartido. po-md.js antes que
        po.js (lo consume); shell.js antes que po.js (define sus globales y
-       VIEW_RENDER); po.js registra VIEW_RENDER.po y el DOMContentLoaded del
-       shell dispara el primer render. -->
+       VIEW_RENDER); po.js registra VIEW_RENDER.po y expone window.PO;
+       po-issue.js va DESPUÉS de po.js (usa window.PO._) y registra
+       window.PoIssue, el portal del issue. El DOMContentLoaded del shell
+       dispara el primer render. -->
   <script src="po-md.js"></script>
   <script src="po-daterange.js"></script>
   <script src="po-gantt.js"></script>
   <script src="shell.js"></script>
   <script src="po.js"></script>
+  <script src="po-issue.js"></script>
 </body>
 </html>
